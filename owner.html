@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Barber HQ — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=DM+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0d0d0d;--card:#181818;--card2:#222;--bd:#2e2e2e;--gold:#d4a843;--text:#f0ece4;--muted:#777;--green:#4ade80;--red:#f87171;--blue:#60a5fa;--yellow:#fbbf24;--purple:#a78bfa}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+input,select{background:#111;border:1px solid var(--bd);border-radius:8px;padding:10px 14px;color:var(--text);font-size:14px;font-family:inherit;width:100%;outline:none;transition:border .15s}
+input:focus,select:focus{border-color:var(--gold)}
+select option{background:#111}
+button{cursor:pointer;font-family:inherit;font-weight:700;border:none;transition:all .15s}
+button:disabled{opacity:.4;cursor:not-allowed}
+.bg{background:var(--gold);color:#000;border-radius:8px;padding:11px 22px;font-size:14px}
+.bg:hover:not(:disabled){background:#e8c56a}
+.bgh{background:transparent;color:var(--muted);border:1px solid var(--bd);border-radius:8px;padding:10px 18px;font-size:13px}
+.bgh:hover{border-color:#555;color:var(--text)}
+.bdr{background:#2a1212;color:var(--red);border:1px solid #3d1a1a;border-radius:8px;padding:7px 14px;font-size:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:20px}
+.card2{background:var(--card2);border:1px solid var(--bd);border-radius:8px;padding:14px}
+.h1{font-family:'Playfair Display',serif;font-size:26px;color:var(--gold);font-weight:800}
+.h2{font-size:19px;font-weight:700}
+.h3{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+.muted{color:var(--muted);font-size:13px}
+.lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;display:block}
+.col{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:10px;align-items:center}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700}
+.tg{background:#4ade8022;color:var(--green);border:1px solid #4ade8044}
+.tb{background:#60a5fa22;color:var(--blue);border:1px solid #60a5fa44}
+.ty{background:#fbbf2422;color:var(--yellow);border:1px solid #fbbf2444}
+.tr{background:#f8717122;color:var(--red);border:1px solid #f8717144}
+.ta{background:#a78bfa22;color:var(--purple);border:1px solid #a78bfa44}
+.sc{background:var(--card);border-radius:10px;padding:16px}
+.wrap{padding:24px;max-width:860px;margin:0 auto}
+.anim{animation:up .18s ease}
+@keyframes up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);border-radius:10px;padding:12px 22px;font-weight:700;font-size:13px;z-index:9999;display:none;white-space:nowrap;box-shadow:0 8px 32px #0009;pointer-events:none}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#333}
+.tab{padding:8px 16px;border-radius:8px;font-size:13px;border:none;transition:all .2s}
+.ta-on{background:var(--gold);color:#000;font-weight:700}
+.ta-off{background:transparent;color:var(--muted);font-weight:400}
+.ta-off:hover{color:var(--text)}
+.rtab{padding:6px 14px;border-radius:6px;font-size:12px;border:none;transition:all .15s}
+.rt-on{background:var(--gold);color:#000;font-weight:700}
+.rt-off{background:#222;color:var(--muted)}
+.rt-off:hover{color:var(--text)}
+.admin-badge{display:inline-flex;align-items:center;gap:5px;background:#a78bfa22;border:1px solid #a78bfa44;border-radius:20px;padding:3px 12px;font-size:12px;font-weight:700;color:var(--purple)}
+.owner-badge{display:inline-flex;align-items:center;gap:5px;background:#d4a84322;border:1px solid #d4a84344;border-radius:20px;padding:3px 12px;font-size:12px;font-weight:700;color:var(--gold)}
+.lock-notice{background:#1a1a1a;border:1px solid var(--bd);border-radius:8px;padding:12px 16px;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast"></div>
+<script>
+let DB   = null;
+let role = sessionStorage.getItem('role') || null; // 'owner' | 'admin' | null
+let V = {
+  s: 'loading',
+  pin: '', pinErr: false,
+  tab: 'overview', rtab: 'daily',
+  search: '',
+  nbForm: {name:'',commissionPct:''},
+  nsForm: {name:'',price:''},
+  pinForms: {owner:'', admin:''}
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const fmt = n => Math.round(n||0);
+
+function toast(msg, type='ok') {
+  const t = $('toast');
+  t.style.display = 'block';
+  t.style.background = type==='err' ? '#2a1212' : '#1a2a1a';
+  t.style.color      = type==='err' ? '#f87171' : '#4ade80';
+  t.style.border     = `1px solid ${type==='err'?'#3d1a1a':'#1a3d1a'}`;
+  t.textContent = msg;
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.style.display='none', 2800);
+}
+
+async function api(method, url, body) {
+  const r = await fetch(url, {
+    method, headers:{'Content-Type':'application/json'},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || 'Error');
+  return d;
+}
+
+function render() {
+  const focusId  = document.activeElement?.id;
+  const selStart = document.activeElement?.selectionStart;
+  const screens  = { loading: tLoading, login: tLogin, dash: tDash };
+  $('app').innerHTML = (screens[V.s] || tLoading)();
+  if (focusId) {
+    const el = $(focusId);
+    if (el) { el.focus(); try { el.setSelectionRange(selStart,selStart); } catch(_){} }
+  }
+}
+
+/* ── LOADING ──────────────────────────────── */
+function tLoading() {
+  return `<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;flex-direction:column;gap:16px">
+    <div style="font-size:48px">👑</div>
+    <div style="color:var(--gold);font-family:'Playfair Display',serif;font-size:22px">Loading…</div>
+  </div>`;
+}
+
+/* ── LOGIN ────────────────────────────────── */
+function tLogin() {
+  return `<div style="display:flex;align-items:center;justify-content:center;min-height:100vh">
+    <div class="card anim" style="width:340px;text-align:center">
+      <div style="font-size:42px;margin-bottom:12px">👑</div>
+      <div class="h2" style="margin-bottom:6px">Dashboard Access</div>
+      <div class="muted" style="margin-bottom:24px">Enter your Owner or Admin PIN</div>
+      <input id="pin-input" type="password" placeholder="••••••"
+        style="text-align:center;font-size:24px;letter-spacing:8px;margin-bottom:8px"
+        maxlength="20" autocomplete="off"
+        onkeydown="if(event.key==='Enter')doLogin()">
+      ${V.pinErr ? `<div style="color:var(--red);font-size:13px;margin-bottom:6px">❌ Wrong PIN — try again</div>` : ''}
+      <div class="row" style="margin-top:16px">
+        <button class="bgh" style="flex:1" onclick="window.location='/barber'">← Barber App</button>
+        <button class="bg" style="flex:2" onclick="doLogin()">Enter</button>
+      </div>
+      <div class="muted" style="margin-top:18px;font-size:11px">Owner PIN: 1234 &nbsp;|&nbsp; Admin PIN: admin123</div>
+    </div>
+  </div>`;
+}
+
+async function doLogin() {
+  const val = $('pin-input')?.value || '';
+  try {
+    const r = await api('POST', '/api/verify-pin', {pin: val});
+    if (r.ok) {
+      role = r.role;
+      sessionStorage.setItem('role', role);
+      V.pinErr = false;
+      V.s = 'dash';
+      render();
+    } else {
+      V.pinErr = true;
+      render();
+      setTimeout(() => { const el=$('pin-input'); if(el){el.value='';el.focus();} }, 40);
+    }
+  } catch(e) { toast(e.message,'err'); }
+}
+
+function logout() {
+  role = null;
+  sessionStorage.removeItem('role');
+  V.s = 'login';
+  render();
+}
+
+/* ── DASHBOARD ────────────────────────────── */
+function tDash() {
+  const isAdmin = role === 'admin';
+  const tabs = ['overview','customers','payments','reports', ...(isAdmin ? ['settings'] : [])];
+  let content = '';
+  switch(V.tab) {
+    case 'overview':  content = tOverview();  break;
+    case 'customers': content = tCustomers(); break;
+    case 'payments':  content = tPayments();  break;
+    case 'reports':   content = tReports();   break;
+    case 'settings':  content = isAdmin ? tSettings() : ''; break;
+  }
+  return `<div class="wrap">
+    <div class="row" style="justify-content:space-between;margin-bottom:22px">
+      <div class="row" style="gap:14px">
+        <div class="h1">${isAdmin ? '🔑' : '👑'} &nbsp;Dashboard</div>
+        <span class="${isAdmin?'admin-badge':'owner-badge'}">${isAdmin?'⚡ ADMIN':'👑 OWNER'}</span>
+      </div>
+      <button class="bgh" onclick="logout()">Logout</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:24px;flex-wrap:wrap">
+      ${tabs.map(t=>`<button class="tab ${V.tab===t?'ta-on':'ta-off'}" onclick="V.tab='${t}';render()">${t.charAt(0).toUpperCase()+t.slice(1)}</button>`).join('')}
+    </div>
+    <div class="anim">${content}</div>
+  </div>`;
+}
+
+/* ── OVERVIEW ─────────────────────────────── */
+function tOverview() {
+  const cash  = DB.transactions.filter(t=>t.paymentMethod==='cash').reduce((s,t)=>s+t.price,0);
+  const ip    = DB.transactions.filter(t=>t.paymentMethod==='instapay').reduce((s,t)=>s+t.price,0);
+  const exp   = DB.expenses.reduce((s,e)=>s+e.amount,0);
+  const adv   = (DB.advances||[]).reduce((s,a)=>s+a.amount,0);
+  const total = cash+ip;
+  return `<div class="col">
+    <div class="g3">
+      <div class="sc" style="border-left:3px solid var(--green)"><div class="muted">Total Revenue</div><div style="font-size:22px;font-weight:800;color:var(--green)">${fmt(total)} EGP</div></div>
+      <div class="sc" style="border-left:3px solid var(--red)"><div class="muted">Shop Expenses</div><div style="font-size:22px;font-weight:800;color:var(--red)">${fmt(exp)} EGP</div></div>
+      <div class="sc" style="border-left:3px solid var(--gold)"><div class="muted">Net Profit</div><div style="font-size:22px;font-weight:800;color:var(--gold)">${fmt(total-exp)} EGP</div></div>
+    </div>
+    <div class="g3">
+      <div class="sc" style="border-left:3px solid var(--blue)"><div class="muted">💵 Cash</div><div style="font-size:18px;font-weight:700;color:var(--blue)">${fmt(cash)} EGP</div></div>
+      <div class="sc" style="border-left:3px solid var(--purple)"><div class="muted">📱 Instapay</div><div style="font-size:18px;font-weight:700;color:var(--purple)">${fmt(ip)} EGP</div></div>
+      <div class="sc" style="border-left:3px solid var(--yellow)"><div class="muted">💰 Advances</div><div style="font-size:18px;font-weight:700;color:var(--yellow)">${fmt(adv)} EGP</div></div>
+    </div>
+    <div class="card">
+      <div class="h3" style="margin-bottom:14px">Recent Transactions</div>
+      ${DB.transactions.length===0 ? `<div class="muted">No transactions yet.</div>` :
+        DB.transactions.slice(-6).reverse().map(t=>`
+        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--bd);align-items:center">
+          <div>
+            <div style="font-weight:700">${esc(t.customerName)}</div>
+            <div class="muted">${esc(t.serviceName)} · ✂️ ${esc(t.barberName)} · ${new Date(t.date).toLocaleDateString('en-EG')}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-weight:700;color:var(--gold)">${t.price} EGP</div>
+            <span class="tag ${t.paymentMethod==='cash'?'tg':'tb'}">${t.paymentMethod}</span>
+          </div>
+        </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+/* ── CUSTOMERS ────────────────────────────── */
+function tCustomers() {
+  const q = V.search.trim().toLowerCase();
+  const list = q
+    ? DB.customers.filter(c => c.name.toLowerCase().includes(q) || c.phone.includes(q))
+    : DB.customers;
+  return `<div class="col">
+    <input id="owner-search" placeholder="Search by name or phone…" value="${esc(V.search)}" oninput="V.search=this.value;render()">
+    <div class="card">
+      <div class="h3" style="margin-bottom:14px">All Customers (${list.length})</div>
+      ${list.length===0 ? `<div class="muted">No customers found.</div>` :
+        list.map(c => {
+          const visits = DB.transactions.filter(t=>t.customerId===c.id);
+          const total  = visits.reduce((s,t)=>s+t.price,0);
+          return `<div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--bd)">
+            <div><div style="font-weight:700">${esc(c.name)}</div><div class="muted">${esc(c.phone)}</div></div>
+            <div style="text-align:right"><div style="color:var(--gold);font-weight:700">${total} EGP</div><div class="muted">${visits.length} visits</div></div>
+          </div>`;
+        }).join('')}
+    </div>
+  </div>`;
+}
+
+/* ── PAYMENTS ─────────────────────────────── */
+function tPayments() {
+  const cash = DB.transactions.filter(t=>t.paymentMethod==='cash').reduce((s,t)=>s+t.price,0);
+  const ip   = DB.transactions.filter(t=>t.paymentMethod==='instapay').reduce((s,t)=>s+t.price,0);
+  return `<div class="col">
+    <div class="g2">
+      <div class="sc" style="border-left:3px solid var(--blue)"><div class="muted">💵 Cash</div><div style="font-size:22px;font-weight:800;color:var(--blue)">${fmt(cash)} EGP</div></div>
+      <div class="sc" style="border-left:3px solid var(--purple)"><div class="muted">📱 Instapay</div><div style="font-size:22px;font-weight:800;color:var(--purple)">${fmt(ip)} EGP</div></div>
+    </div>
+    <div class="card">
+      <div class="h3" style="margin-bottom:14px">Transactions (${DB.transactions.length})</div>
+      ${DB.transactions.length===0 ? `<div class="muted">No transactions yet.</div>` :
+        DB.transactions.slice().reverse().map(t=>`
+        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--bd)">
+          <div>
+            <div style="font-weight:600">${esc(t.customerName)}</div>
+            <div class="muted">${esc(t.serviceName)} · ✂️ ${esc(t.barberName)} · ${new Date(t.date).toLocaleDateString('en-EG')}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-weight:700;color:var(--gold)">${t.price} EGP</div>
+            <span class="tag ${t.paymentMethod==='cash'?'tg':'tb'}">${t.paymentMethod}</span>
+          </div>
+        </div>`).join('')}
+    </div>
+    <div class="card">
+      <div class="h3" style="margin-bottom:14px">💸 Shop Expenses (${DB.expenses.length})</div>
+      ${DB.expenses.length===0 ? `<div class="muted">No expenses yet.</div>` :
+        DB.expenses.slice().reverse().map(e=>`
+        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--bd)">
+          <div><div style="font-weight:600">${esc(e.description)}</div><div class="muted">${new Date(e.date).toLocaleDateString('en-EG')}</div></div>
+          <div style="font-weight:700;color:var(--red)">-${e.amount} EGP</div>
+        </div>`).join('')}
+    </div>
+    <div class="card">
+      <div class="h3" style="margin-bottom:14px">💰 Money Advances (${(DB.advances||[]).length})</div>
+      ${!(DB.advances||[]).length ? `<div class="muted">No advances recorded yet.</div>` :
+        (DB.advances||[]).slice().reverse().map(a=>`
+        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--bd)">
+          <div><div style="font-weight:600">✂️ ${esc(a.barberName)}</div><div class="muted">${new Date(a.date).toLocaleDateString('en-EG')}</div></div>
+          <span class="tag ty">${a.amount} EGP</span>
+        </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+/* ── REPORTS ──────────────────────────────── */
+function tReports() {
+  return `<div class="col">
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      ${['daily','barber','weekly','monthly'].map(t=>`<button class="rtab ${V.rtab===t?'rt-on':'rt-off'}" onclick="V.rtab='${t}';render()">${t.charAt(0).toUpperCase()+t.slice(1)}</button>`).join('')}
+    </div>
+    ${tReportContent()}
+  </div>`;
+}
+
+function tReportContent() {
+  if (V.rtab === 'daily') {
+    const today = new Date().toDateString();
+    const tt = DB.transactions.filter(t => new Date(t.date).toDateString()===today);
+    const te = DB.expenses.filter(e => new Date(e.date).toDateString()===today);
+    const ta = (DB.advances||[]).filter(a => new Date(a.date).toDateString()===today);
+    const inc = tt.reduce((s,t)=>s+t.price,0);
+    const exp = te.reduce((s,e)=>s+e.amount,0);
+    const adv = ta.reduce((s,a)=>s+a.amount,0);
+    return `<div class="card">
+      <div class="h3" style="margin-bottom:16px">Today — ${new Date().toLocaleDateString('en-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
+      <div class="g3" style="margin-bottom:16px">
+        <div class="sc" style="border-left:3px solid var(--green)"><div class="muted">Income</div><div style="font-size:20px;font-weight:800;color:var(--green)">${inc} EGP</div></div>
+        <div class="sc" style="border-left:3px solid var(--red)"><div class="muted">Expenses</div><div style="font-size:20px;font-weight:800;color:var(--red)">${exp} EGP</div></div>
+        <div class="sc" style="border-left:3px solid var(--gold)"><div class="muted">Net</div><div style="font-size:20px;font-weight:800;color:var(--gold)">${inc-exp} EGP</div></div>
+      </div>
+      ${adv>0 ? `<div style="background:#fbbf2411;border:1px solid #fbbf2433;border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between">
+        <span style="color:var(--yellow);font-weight:700">💰 Advances given today</span>
+        <span style="color:var(--yellow);font-weight:700">${adv} EGP</span>
+      </div>` : ''}
+      ${tt.length===0 ? `<div class="muted">No transactions today.</div>` :
+        tt.map(t=>`<div class="card2" style="display:flex;justify-content:space-between;margin-bottom:8px">
+          <div><div style="font-weight:700">${esc(t.customerName)}</div><div class="muted">${esc(t.serviceName)} · ✂️ ${esc(t.barberName)}</div></div>
+          <span style="font-weight:700;color:var(--gold)">${t.price} EGP</span>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  if (V.rtab === 'barber') {
+    return `<div class="col">
+      ${DB.barbers.map(b => {
+        const txns   = DB.transactions.filter(t=>t.barberId===b.id);
+        const rev    = txns.reduce((s,t)=>s+t.price,0);
+        const cash   = txns.filter(t=>t.paymentMethod==='cash').reduce((s,t)=>s+t.price,0);
+        const ip     = txns.filter(t=>t.paymentMethod==='instapay').reduce((s,t)=>s+t.price,0);
+        const comm   = rev * b.commissionPct / 100;
+        const advs   = (DB.advances||[]).filter(a=>a.barberId===b.id);
+        const totalAdv = advs.reduce((s,a)=>s+a.amount,0);
+        return `<div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
+            <div>
+              <div style="font-weight:700;font-size:16px">✂️ &nbsp;${esc(b.name)}</div>
+              <div class="muted">${b.commissionPct}% commission</div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-weight:800;color:var(--gold);font-size:16px">${txns.length} services</div>
+            </div>
+          </div>
+          <div class="g3" style="margin-bottom:10px">
+            <div style="background:#111;border-radius:8px;padding:12px;text-align:center">
+              <div class="muted" style="font-size:11px">REVENUE</div>
+              <div style="font-weight:800;color:var(--gold);font-size:18px">${fmt(rev)}</div>
+              <div class="muted" style="font-size:11px">EGP</div>
+            </div>
+            <div style="background:#111;border-radius:8px;padding:12px;text-align:center">
+              <div class="muted" style="font-size:11px">COMMISSION</div>
+              <div style="font-weight:800;color:var(--green);font-size:18px">${fmt(comm)}</div>
+              <div class="muted" style="font-size:11px">${b.commissionPct}% of ${fmt(rev)}</div>
+            </div>
+            <div style="background:${totalAdv>0?'#fbbf2411':'#111'};border:1px solid ${totalAdv>0?'#fbbf2433':'var(--bd)'};border-radius:8px;padding:12px;text-align:center">
+              <div style="color:${totalAdv>0?'var(--yellow)':'var(--muted)'};font-size:11px">ADVANCES</div>
+              <div style="font-weight:800;color:${totalAdv>0?'var(--yellow)':'var(--muted)'};font-size:18px">${fmt(totalAdv)}</div>
+              <div style="color:${totalAdv>0?'var(--yellow)':'var(--muted)'};font-size:11px">EGP taken</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <div style="flex:1;background:#60a5fa11;border:1px solid #60a5fa33;border-radius:8px;padding:10px;text-align:center">
+              <div style="color:var(--blue);font-size:11px">💵 Cash</div>
+              <div style="font-weight:700;color:var(--blue)">${fmt(cash)} EGP</div>
+            </div>
+            <div style="flex:1;background:#a78bfa11;border:1px solid #a78bfa33;border-radius:8px;padding:10px;text-align:center">
+              <div style="color:var(--purple);font-size:11px">📱 Instapay</div>
+              <div style="font-weight:700;color:var(--purple)">${fmt(ip)} EGP</div>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  const days  = V.rtab==='weekly' ? 7 : 30;
+  const label = V.rtab==='weekly' ? 'Last 7 Days' : 'This Month';
+  const from  = new Date(Date.now() - days * 86400000);
+  const ft = DB.transactions.filter(t => new Date(t.date) >= from);
+  const fe = DB.expenses.filter(e    => new Date(e.date) >= from);
+  const fa = (DB.advances||[]).filter(a => new Date(a.date) >= from);
+  const inc = ft.reduce((s,t)=>s+t.price,0);
+  const exp = fe.reduce((s,e)=>s+e.amount,0);
+  const adv = fa.reduce((s,a)=>s+a.amount,0);
+  return `<div class="card">
+    <div class="h3" style="margin-bottom:16px">${label}</div>
+    <div class="g2" style="margin-bottom:12px">
+      <div class="sc" style="border-left:3px solid var(--green)"><div class="muted">Revenue</div><div style="font-size:20px;font-weight:800;color:var(--green)">${fmt(inc)} EGP</div></div>
+      <div class="sc" style="border-left:3px solid var(--red)"><div class="muted">Expenses</div><div style="font-size:20px;font-weight:800;color:var(--red)">${fmt(exp)} EGP</div></div>
+      <div class="sc" style="border-left:3px solid var(--gold)"><div class="muted">Net Profit</div><div style="font-size:20px;font-weight:800;color:var(--gold)">${fmt(inc-exp)} EGP</div></div>
+      <div class="sc" style="border-left:3px solid var(--yellow)"><div class="muted">Advances Given</div><div style="font-size:20px;font-weight:800;color:var(--yellow)">${fmt(adv)} EGP</div></div>
+    </div>
+    <div class="muted">${ft.length} services · avg ${ft.length > 0 ? fmt(inc/ft.length) : 0} EGP/service</div>
+  </div>`;
+}
+
+/* ── SETTINGS (admin only) ────────────────── */
+function tSettings() {
+  return `<div class="col">
+    <!-- Services -->
+    <div class="card">
+      <div class="h3" style="margin-bottom:14px">Services Menu</div>
+      ${DB.services.map(sv=>`
+      <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--bd);align-items:center">
+        <span style="font-weight:600">${esc(sv.name)}</span>
+        <div style="display:flex;gap:12px;align-items:center">
+          <span style="color:var(--gold);font-weight:700">${sv.price} EGP</span>
+          <button class="bdr" onclick="delService('${sv.id}')">✕ Remove</button>
+        </div>
+      </div>`).join('')}
+      <div style="display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-top:16px;align-items:end">
+        <div><span class="lbl">Service Name</span><input id="sn" placeholder="e.g. Full Package" value="${esc(V.nsForm.name)}" oninput="V.nsForm.name=this.value"></div>
+        <div><span class="lbl">Price (EGP)</span><input id="sp" type="number" placeholder="0" value="${esc(V.nsForm.price)}" oninput="V.nsForm.price=this.value"></div>
+        <button class="bg" onclick="addService()" style="padding:10px 18px;align-self:end">+ Add</button>
+      </div>
+    </div>
+
+    <!-- Barbers -->
+    <div class="card">
+      <div class="h3" style="margin-bottom:14px">Barbers</div>
+      ${DB.barbers.map(b=>`
+      <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--bd);align-items:center">
+        <div><div style="font-weight:700">✂️ &nbsp;${esc(b.name)}</div><div class="muted">${b.commissionPct}% commission</div></div>
+        <button class="bdr" onclick="delBarber('${b.id}')">Remove</button>
+      </div>`).join('')}
+      <div style="display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-top:16px;align-items:end">
+        <div><span class="lbl">Name</span><input id="bn" placeholder="Barber name" value="${esc(V.nbForm.name)}" oninput="V.nbForm.name=this.value"></div>
+        <div><span class="lbl">Commission %</span><input id="bc" type="number" placeholder="15" value="${esc(V.nbForm.commissionPct)}" oninput="V.nbForm.commissionPct=this.value"></div>
+        <button class="bg" onclick="addBarber()" style="padding:10px 14px;align-self:end">+ Add</button>
+      </div>
+    </div>
+
+    <!-- Change PINs -->
+    <div class="card">
+      <div class="h3" style="margin-bottom:16px">Change PINs</div>
+      <div class="g2">
+        <div class="col">
+          <span class="lbl">Owner PIN</span>
+          <input id="owner-pin-inp" type="password" placeholder="New owner PIN (min 4)">
+          <button class="bg" style="background:#333;color:var(--text)" onclick="changePin('owner')">Update Owner PIN</button>
+        </div>
+        <div class="col">
+          <span class="lbl">Admin PIN</span>
+          <input id="admin-pin-inp" type="password" placeholder="New admin PIN (min 4)">
+          <button class="bg" onclick="changePin('admin')">Update Admin PIN</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ── settings actions ─────────────────────── */
+async function addService() {
+  const {name,price}=V.nsForm;
+  if(!name||!price){toast('Name and price required','err');return;}
+  try{const s=await api('POST','/api/services',{name,price:parseFloat(price)});DB.services.push(s);V.nsForm={name:'',price:''};toast('Service added ✓');render();}
+  catch(e){toast(e.message,'err');}
+}
+async function delService(id) {
+  try{await api('DELETE',`/api/services/${id}`);DB.services=DB.services.filter(s=>s.id!==id);render();}
+  catch(e){toast(e.message,'err');}
+}
+async function addBarber() {
+  const{name,commissionPct}=V.nbForm;
+  if(!name||!commissionPct){toast('Name and commission required','err');return;}
+  try{const b=await api('POST','/api/barbers',{name,commissionPct:parseFloat(commissionPct)});DB.barbers.push(b);V.nbForm={name:'',commissionPct:''};toast('Barber added ✓');render();}
+  catch(e){toast(e.message,'err');}
+}
+async function delBarber(id) {
+  try{await api('DELETE',`/api/barbers/${id}`);DB.barbers=DB.barbers.filter(b=>b.id!==id);render();}
+  catch(e){toast(e.message,'err');}
+}
+async function changePin(r) {
+  const val = $(r+'-pin-inp')?.value||'';
+  if(val.length<4){toast('Minimum 4 characters','err');return;}
+  try{await api('POST','/api/set-pin',{pin:val,role:r});$(r+'-pin-inp').value='';toast(`${r==='admin'?'Admin':'Owner'} PIN updated ✓`);}
+  catch(e){toast(e.message,'err');}
+}
+
+/* ── init ─────────────────────────────────── */
+(async()=>{
+  try{
+    DB = await (await fetch('/api/data')).json();
+    if(!DB.advances) DB.advances=[];
+    V.s = role ? 'dash' : 'login';
+    render();
+  } catch(e){
+    $('app').innerHTML=`<div style="padding:48px;text-align:center;color:var(--red)">
+      <div style="font-size:40px;margin-bottom:16px">⚠️</div>
+      <div style="font-weight:700;margin-bottom:8px">Cannot connect to server</div>
+      <div class="muted">Make sure start.bat is running, then refresh.</div>
+    </div>`;
+  }
+})();
+</script>
+</body>
+</html>
